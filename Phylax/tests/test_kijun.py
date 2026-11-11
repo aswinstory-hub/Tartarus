@@ -205,6 +205,21 @@ def test_save_keeps_latest_and_appends_compact_history(tmp_path) -> None:
     assert not list(latest_path.parent.glob("*.txt"))
 
 
+def test_save_creates_a_separate_folder_for_each_strategy(tmp_path) -> None:
+    engine = Kijun()
+    report = engine.analyze([], metadata={"strategy": "A new strategy"})
+
+    latest_path = engine.save(report, output_root=tmp_path, strategy_id="new_strategy")
+
+    assert latest_path == tmp_path / "new_strategy" / "latest.json"
+    assert latest_path.is_file()
+    history_path = latest_path.parent / "history.jsonl"
+    records = load_history_records(history_path)
+    assert len(records) == 1
+    assert records[0]["strategy_id"] == "new_strategy"
+    assert records[0]["metrics"] == report.metrics
+
+
 def test_save_appends_history_and_optional_exports_have_matching_references(tmp_path) -> None:
     engine = Kijun()
     report = engine.analyze([_trade(18, 20, 2, 1)], metadata={"strategy": "SMA Crossover"})

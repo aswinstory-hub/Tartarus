@@ -62,6 +62,9 @@ or financing charges.
   exits use the stop or target price.
 - A `request_close(position_id)` signal exit executes at the next processed
   candle's open. It is an exit operation, not a market entry.
+- `close_position_at_last_close(position_id)` closes immediately at the most
+  recently processed candle's close with exit reason `end_of_day`. Strategies
+  use this when a position must be flattened at a session boundary.
 
 These are deterministic OHLC approximations; they do not model queue priority,
 bid/ask quotes, exchange matching, or intrabar paths.

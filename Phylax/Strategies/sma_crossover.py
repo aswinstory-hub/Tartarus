@@ -1,4 +1,4 @@
-"""Long-only SMA crossover strategy and configured backtest entry point."""
+"""Long/short SMA crossover strategy and configured backtest entry point."""
 
 from __future__ import annotations
 
@@ -130,7 +130,32 @@ def run_strategy(
             for position in broker.positions:
                 if position.side == "buy":
                     broker.close_position_next_candle(position.position_id)
-        elif crossed_up and not broker.positions and not broker.pending_orders:
+            if not broker.positions and not broker.pending_orders:
+                close = float(candle["close"])
+                pending_entry_id = broker.place_limit_order(
+                    side="sell",
+                    entry_price=close,
+                    stop_loss=close * (1 + stop_pct),
+                    take_profit=close * (1 - target_pct),
+                    lots=lots,
+                    valid_for_bars=entry_ttl_bars,
+                )
+        elif crossed_up:
+            if pending_entry_id is not None and broker.is_order_pending(pending_entry_id):
+                pending_order = next(
+                    (order for order in broker.pending_orders if order.order_id == pending_entry_id),
+                    None,
+                )
+                if pending_order is not None and pending_order.request.side == "sell":
+                    broker.cancel_order(pending_entry_id)
+                    pending_entry_id = None
+            for position in broker.positions:
+                if position.side == "sell":
+                    broker.close_position_next_candle(position.position_id)
+            if broker.positions or broker.pending_orders:
+                previous_fast = float(fast)
+                previous_slow = float(slow)
+                continue
             close = float(candle["close"])
             pending_entry_id = broker.place_limit_order(
                 side="buy",

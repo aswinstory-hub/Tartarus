@@ -113,7 +113,7 @@ def test_sma_warmup_updates_indicators_without_trading_before_start() -> None:
     assert result.trades[0].entry_time >= candles.index[5]
 
 
-def test_death_cross_cancels_a_pending_entry() -> None:
+def test_death_cross_cancels_pending_entry_and_opens_short() -> None:
     broker = Buroka()
     result = run_backtest(
         toy_candles([40, 8, 12, 9, 11]),
@@ -127,11 +127,14 @@ def test_death_cross_cancels_a_pending_entry() -> None:
 
     assert broker.order_history[0].status == OrderStatus.CANCELLED
     assert len(result.trades) == 0
-    assert len(result.pending_orders) == 0
+    assert len(result.pending_orders) == 1
+    assert result.pending_orders[0].request.side == "sell"
+    assert result.pending_orders[0].request.sl > result.pending_orders[0].request.entry_price
+    assert result.pending_orders[0].request.tp < result.pending_orders[0].request.entry_price
     assert len(result.positions) == 0
 
 
-def test_expired_entry_does_not_block_a_later_golden_cross() -> None:
+def test_expired_entry_does_not_block_a_later_death_cross_short() -> None:
     broker = Buroka()
     result = run_backtest(
         toy_candles([10, 9, 8, 7, 8, 9, 15, 8, 7, 6, 7, 8]),
@@ -146,8 +149,10 @@ def test_expired_entry_does_not_block_a_later_golden_cross() -> None:
     orders = broker.order_history
     assert len(orders) == 2
     assert orders[0].status == OrderStatus.EXPIRED
-    assert orders[1].status == OrderStatus.PENDING
-    assert len(result.pending_orders) == 1
+    assert orders[1].request.side == "sell"
+    assert orders[1].status == OrderStatus.FILLED
+    assert len(result.positions) == 1
+    assert result.positions[0].side == "sell"
 
 
 def test_refactor_keeps_trade_records_and_kijun_equity_metrics() -> None:
@@ -185,6 +190,16 @@ def test_refactor_keeps_trade_records_and_kijun_equity_metrics() -> None:
             0.04004,
             -3.44004,
             "stop_loss",
+        ),
+        (
+            candles.index[15],
+            candles.index[17],
+            7.0,
+            8.0,
+            -2.0,
+            0.041999999999999996,
+            -2.042,
+            "end_of_data",
         ),
     ]
     assert legacy_marks == list(result.equity_marks)

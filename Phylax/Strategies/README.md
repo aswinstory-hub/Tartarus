@@ -6,11 +6,12 @@ to Kijun. See [framework.md](framework.md) for the reusable backtest structure.
 
 ## SMA crossover example
 
-[sma_crossover.py](sma_crossover.py) is a long-only golden/death cross example.
-A golden cross submits a buy limit at the completed candle close; the order can
-fill from the next candle onward. A death cross cancels an unfilled entry and
-schedules any open long position to exit at the next candle open. Stop-loss,
-take-profit, and entry expiry are simulated by Buroka.
+[sma_crossover.py](sma_crossover.py) is a long/short golden/death cross example.
+A golden cross submits a buy limit at the completed candle close; a death
+cross submits a sell limit. Each entry can fill from the next candle onward.
+An opposite cross cancels a pending entry or schedules an open position to exit
+at the next candle open. Stop-loss, take-profit, and entry expiry are simulated
+by Buroka.
 
 The strategy has no command-line options. Edit its labeled constants at the top
 of the file to set the date range, SMA periods, lots, stop and target, entry

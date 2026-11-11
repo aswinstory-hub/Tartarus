@@ -86,7 +86,9 @@ class Trade:
     gross_pnl: float
     costs: float
     net_pnl: float
-    exit_reason: Literal["stop_loss", "take_profit", "signal", "end_of_data"]
+    exit_reason: Literal[
+        "stop_loss", "take_profit", "signal", "end_of_day", "end_of_data"
+    ]
 
 
 @dataclass(frozen=True)
@@ -333,6 +335,23 @@ class Buroka:
         """Schedule an open position to close at the next candle's open."""
         self.request_close(position_id)
 
+    def close_position_at_last_close(self, position_id: str) -> None:
+        """Close an open position at the latest processed candle's close."""
+        self._ensure_active()
+        position = next(
+            (item for item in self._positions if item.position_id == position_id), None
+        )
+        if position is None:
+            raise BurokaError(f"position {position_id!r} is not open")
+        if self._last_candle is None:
+            raise BurokaError("cannot close positions without a processed candle")
+        self._close_position(
+            position,
+            self._last_candle.timestamp,
+            self._last_candle.close,
+            "end_of_day",
+        )
+
     def finish_backtest(self, policy: EndPolicy = "leave") -> BrokerSnapshot:
         """Finish the simulation and return trades and remaining broker state."""
         return self.finish(policy)
@@ -540,7 +559,9 @@ class Buroka:
         position: Position,
         timestamp: pd.Timestamp,
         exit_price: float,
-        reason: Literal["stop_loss", "take_profit", "signal", "end_of_data"],
+        reason: Literal[
+            "stop_loss", "take_profit", "signal", "end_of_day", "end_of_data"
+        ],
     ) -> None:
         direction = 1 if position.side == "buy" else -1
         gross = (
